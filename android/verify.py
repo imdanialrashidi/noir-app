@@ -1,9 +1,25 @@
 """Check that the APK ships this exact build, including the native start page."""
 import json
+import os
 import re
+import subprocess
 from pathlib import Path
 import sys
 import zipfile
+
+# Check the merged APK rather than assuming dependencies contribute no permissions.
+sdk = os.environ.get("ANDROID_HOME") or os.environ.get("ANDROID_SDK_ROOT")
+aapt = Path(sdk) / "build-tools/35.0.0/aapt" if sdk else "aapt"
+manifest = subprocess.check_output([aapt, "dump", "permissions", sys.argv[1]], text=True)
+app_id = "io.github.imdanialrashidi.noir"
+if f"package: {app_id}" not in manifest.splitlines():
+    sys.exit("Unexpected Android application ID")
+for line in manifest.splitlines():
+    if line.startswith("uses-permission") and not line.startswith(
+        f"uses-permission: name='{app_id}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'"
+    ):
+        sys.exit(f"Review unexpected Android permission: {line}")
+print("Verified Android ID and no external permissions")
 
 dist = Path(__file__).resolve().parents[1] / "dist"
 with zipfile.ZipFile(sys.argv[1]) as apk:

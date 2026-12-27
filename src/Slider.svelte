@@ -19,13 +19,17 @@
     reset?: number
   } = $props()
   let last = 0
+  let startX = 0
+  let neutral = $derived(Math.max(min, 0))
+  let progress = $derived(((value - min) * 100) / (max - min))
+  let origin = $derived(((neutral - min) * 100) / (max - min))
   function clear() {
     change(reset)
     commit()
   }
 </script>
 
-<div class="slider">
+<div class={['slider', { offset: min < 0, modified: value !== reset }]}>
   <button title="Reset" onclick={clear}>{label}</button><input
     aria-label={label}
     type="range"
@@ -35,11 +39,17 @@
     {value}
     oninput={(e) => change(e.currentTarget.valueAsNumber)}
     onchange={commit}
-    onpointerup={() => {
+    onpointerdown={(e) => (startX = e.clientX)}
+    onpointerup={(e) => {
+      if (Math.abs(e.clientX - startX) > 5) {
+        last = 0
+        return
+      }
       if (Date.now() - last < 280) clear()
       last = Date.now()
     }}
-    style:--pos={((value - min) * 100) / (max - min) + '%'}
+    style:--from={Math.min(progress, origin) + '%'}
+    style:--to={Math.max(progress, origin) + '%'}
   /><input
     aria-label={label + ' value'}
     type="number"

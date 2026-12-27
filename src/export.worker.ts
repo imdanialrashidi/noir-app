@@ -1,8 +1,11 @@
+import { drawFrame } from './photo'
 import { render } from './engine'
-self.onmessage = async ({ data: { src, edit, scene, type, quality } }) => {
+self.onmessage = async ({
+  data: { src, width, height, frame, edit, scene, type, quality },
+}) => {
   try {
-    const canvas = new OffscreenCanvas(src.width, src.height)
-    canvas.getContext('2d')!.drawImage(src, 0, 0)
+    const canvas = new OffscreenCanvas(width, height)
+    drawFrame(canvas, src, frame)
     src.close()
     const result = render(
       canvas as unknown as HTMLCanvasElement,

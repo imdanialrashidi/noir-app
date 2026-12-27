@@ -369,8 +369,9 @@ input[type='range'] {
   margin: 0;
   background: linear-gradient(
       to right,
-      #fff var(--pos, 50%),
-      #555 var(--pos, 50%)
+      #525252 var(--from, 0%),
+      #fff var(--from, 0%) var(--to, 50%),
+      #525252 var(--to, 50%)
     )
     center/100% 2px no-repeat;
 }
@@ -646,4 +647,98 @@ nav button {
   .home h3 {
     margin-top: 42px;
   }
+}
+
+.slider.offset input[type='range'] {
+  background:
+    linear-gradient(#999, #999) center/1px 12px no-repeat,
+    linear-gradient(
+        to right,
+        #525252 var(--from),
+        #fff var(--from) var(--to),
+        #525252 var(--to)
+      )
+      center/100% 2px no-repeat;
+}
+.slider.modified input[type='number'] {
+  background: #353535;
+  color: white;
+}
+.slider input[type='range']:active::-webkit-slider-thumb {
+  box-shadow: 0 0 0 6px #ffffff20;
+}
+button:focus-visible,
+input:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: -2px;
+}
+.tile img {
+  transition: filter 0.15s ease;
+}
+.tile:not(.selected):active img {
+  filter: brightness(0.8);
+}
+.tile.selected img {
+  outline-offset: 2px;
+  outline-width: 1px;
+}
+.loading::before {
+  content: '';
+  width: 24px;
+  height: 24px;
+  border: 2px solid #ffffff40;
+  border-top-color: white;
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .loading::before,
+  .tile img {
+    animation: none;
+    transition: none;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .home {
+    padding-top: env(safe-area-inset-top);
+  }
+  .home header {
+    min-height: 44px;
+  }
+  .welcome h1 {
+    margin: 12px 0;
+  }
+  .sample img {
+    height: calc(100dvh - 76px);
+  }
+}
+.original {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.line {
+  margin-left: -1px;
+  box-shadow: 0 0 4px #0009;
+}
+.line span {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  background: white;
+  color: black;
+  border-radius: 50%;
+  box-shadow: 0 1px 6px #0006;
+}
+.bar input {
+  margin-inline: 12px;
 }

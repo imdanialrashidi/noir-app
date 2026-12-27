@@ -8,7 +8,7 @@
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "test": "vitest run src",
     "preview": "vite preview",
-    "e2e": "node scripts/browser.mjs",
+    "e2e": "node scripts/browser.mjs && node scripts/storage.mjs",
     "capture": "node scripts/capture.mjs",
     "android": "pnpm build && cap sync android && cd android && ./gradlew assembleDebug"
   },

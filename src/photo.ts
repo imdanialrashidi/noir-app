@@ -52,6 +52,14 @@ export function compose(
 ) {
   const shrink = Math.min(1, limit / Math.max(w, h))
   const out = canvas(w * shrink, h * shrink)
+  drawFrame(out, image, f)
+  return out
+}
+export function drawFrame(
+  out: HTMLCanvasElement | OffscreenCanvas,
+  image: HTMLImageElement | HTMLCanvasElement | ImageBitmap,
+  f: Frame,
+) {
   const ctx = out.getContext('2d')
   if (!ctx) throw Error('Insufficient memory. Try a smaller size.')
   const a = ((f.turn * 90 + f.angle) * Math.PI) / 180
@@ -84,7 +92,6 @@ export function compose(
     iw * scale,
     ih * scale,
   )
-  return out
 }
 export async function decode(blob: Blob) {
   if (!blob.size || blob.size > 80e6 || blob.type.includes('svg'))
@@ -131,4 +138,26 @@ export function download(blob: Blob, name: string) {
   a.download = name
   a.click()
   setTimeout(() => URL.revokeObjectURL(a.href), 60000)
+}
+
+// Keep the mobile pixel budget while permitting long panoramas.
+export const maxPixels = 16_000_000
+export const maxSide = 8192
+export function withinBudget(w: number, h: number) {
+  return (
+    Number.isInteger(w) &&
+    Number.isInteger(h) &&
+    w > 0 &&
+    h > 0 &&
+    w * h <= maxPixels &&
+    Math.max(w, h) <= maxSide
+  )
+}
+export function suggestedWidth(w: number, h: number) {
+  return Math.max(
+    1,
+    Math.floor(
+      w * Math.min(1, 4096 / Math.max(w, h), Math.sqrt(12_000_000 / (w * h))),
+    ),
+  )
 }

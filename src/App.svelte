@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import { get, set, setMany, delMany, keys, clear } from 'idb-keyval'
+  import { get, set, setMany, delMany } from 'idb-keyval'
   import {
     Settings2,
     ImagePlus,
@@ -10,6 +10,7 @@
     Undo2,
     Redo2,
     Columns2,
+    ChevronsLeftRight,
     Maximize,
     Minimize,
     Layers,
@@ -44,7 +45,17 @@
     type Scene,
     type Edit,
   } from './engine'
-  import { native, pick, save, onBack } from './native'
+  import {
+    migrate,
+    projects,
+    clearNoir,
+    writeEdit,
+    EditConflict,
+    prefKey,
+    projectKey,
+    sourceKey,
+  } from './storage'
+  import { native, pick, save, onBack, clearMedia } from './native'
   import {
     decode,
     compose,
@@ -55,6 +66,9 @@
     formats,
     ratios,
     type Frame,
+    withinBudget,
+    suggestedWidth,
+    maxSide,
   } from './photo'
   import Slider from './Slider.svelte'
 
@@ -169,21 +183,13 @@
     say(e instanceof Error ? e.message : 'Operation failed. Please retry.')
   }
   function prefsSave() {
-    set('prefs', $state.snapshot(prefs)).catch(() =>
+    set(prefKey, $state.snapshot(prefs)).catch(() =>
       say('Preferences could not be saved. Check local storage.'),
     )
   }
   async function refresh() {
     try {
-      recent = (
-        await Promise.all(
-          (await keys())
-            .filter((k) => String(k).startsWith('p:'))
-            .map((k) => get<Project>(k)),
-        )
-      )
-        .filter((p): p is Project => !!p)
-        .sort((a, b) => b.date - a.date)
+      recent = (await projects<Project>()).sort((a, b) => b.date - a.date)
     } catch {
       say('Local storage unavailable. Export before closing.')
     }
@@ -196,25 +202,60 @@
     if (sheet !== 'Export') file = undefined
   })
   onMount(() => {
-    refresh()
-    get('prefs')
+    migrate()
+      .then(async () => {
+        await refresh()
+        return get(prefKey)
+      })
       .then((p) => {
         if (p) prefs = p
       })
-      .catch(() => {})
+      .catch(() => say('Storage unavailable. Export before closing.'))
     onBack(back)
     window.addEventListener('offline-error', () =>
       say('Offline setup failed. Reconnect and reload.'),
     )
   })
+  let pending = Promise.resolve()
+  let saving = $state(false)
   function persist() {
     if (!project || !saved) return
+    const expected = project.date
     project.data = data
-    project.date = Date.now()
-    set('p:' + project.id, $state.snapshot(project)).catch(() => {
-      saved = false
-      say('Storage full. Export before closing.')
-    })
+    project.date = Math.max(Date.now(), expected + 1)
+    const snapshot = $state.snapshot(project)
+    saving = true
+    const write = writeEdit(snapshot, expected)
+      .catch((e) => {
+        if (project?.id !== snapshot.id || !saved) return
+        saved = false
+        say(
+          e instanceof EditConflict
+            ? e.message
+            : 'Storage unavailable. Export before closing.',
+        )
+      })
+      .finally(() => {
+        if (pending === write) saving = false
+      })
+    pending = write
+  }
+  async function closeEditor() {
+    if (saving) {
+      busy = 'Saving edits…'
+      await pending
+      busy = ''
+    }
+    if (!saved && !confirm('This project is not saved. Leave the editor?'))
+      return
+    invalidate()
+    file = undefined
+    photo = undefined
+    project = undefined
+    scene = undefined
+    history = []
+    thumbs = []
+    await refresh()
   }
   function commit() {
     if (!profile) {
@@ -232,6 +273,7 @@
     if (history[i]) {
       cursor = i
       data = JSON.parse(history[i])
+      if (framing) tool = data.profile ? 'Studio' : 'Crop'
       persist()
     }
   }
@@ -253,15 +295,7 @@
       return
     }
     if (photo) {
-      if (!saved && !confirm('This project is not saved. Leave the editor?'))
-        return
-      persist()
-      invalidate()
-      file = undefined
-      photo = undefined
-      project = undefined
-      scene = undefined
-      refresh()
+      void closeEditor()
       return
     }
     return false
@@ -271,10 +305,17 @@
     notice = ''
     busy = 'Opening photo…'
     try {
-      const existing = input && !(input instanceof Blob) ? input : null
+      const existing =
+        input && !(input instanceof Blob)
+          ? await get<Project>(projectKey(input.id))
+          : null
+      if (input && !(input instanceof Blob) && !existing) {
+        await refresh()
+        throw Error('Project no longer available. Reopen the original photo.')
+      }
       const stored = existing
         ? await get<Blob | { bytes: ArrayBuffer; type: string }>(
-            'b:' + existing.id,
+            sourceKey(existing.id),
           )
         : null
       const blob = existing
@@ -311,8 +352,8 @@
         try {
           const write = (source: Blob | { bytes: ArrayBuffer; type: string }) =>
             setMany([
-              ['b:' + row.id, source],
-              ['p:' + row.id, row],
+              [sourceKey(row.id), source],
+              [projectKey(row.id), row],
             ])
           try {
             await write(blob)
@@ -336,6 +377,7 @@
       resetView()
       scene = analysis
       photo = img
+      thumbKey = ''
       thumbs = []
     } catch (e) {
       fail(e)
@@ -343,10 +385,13 @@
       busy = ''
     }
   }
+  let thumbKey = ''
   $effect(() => {
     const img = photo,
       analysis = scene
     if (!img || !analysis || tool !== 'Looks') return
+    const key = JSON.stringify([project?.id, f, size, edit.adaptive])
+    if (thumbKey === key) return
     const small = compose(img, f, size[0], size[1], 160)
     const adaptive = edit.adaptive
     let i = 0,
@@ -359,6 +404,7 @@
           analysis!,
         ).toDataURL('image/jpeg', 0.88)
         if (++i < presets.length) id = requestAnimationFrame(next)
+        else thumbKey = key
       } catch (e) {
         fail(e)
       }
@@ -399,17 +445,21 @@
         )
       : null,
   )
+  // Keep the framed original in the DOM. Comparing only changes the clips.
+  let originalLayer = $state<HTMLDivElement>()
+  let reveal = $derived(before ? 100 : split ? divider : 0)
+  $effect(() => {
+    if (originalLayer && source) originalLayer.replaceChildren(source)
+  })
   $effect(() => {
     const c = screen,
       s = source,
       a = scene,
-      params = $state.snapshot(edit),
-      original = before,
-      portion = split ? divider : 0
+      params = $state.snapshot(edit)
     if (!c || !s || !a) return
     const id = requestAnimationFrame(() => {
       try {
-        const output = original ? s : render(s, params, a)
+        const output = render(s, params, a)
         if (c.width !== s.width || c.height !== s.height) {
           c.width = s.width
           c.height = s.height
@@ -417,11 +467,6 @@
         const ctx = c.getContext('2d')!
         ctx.clearRect(0, 0, c.width, c.height)
         ctx.drawImage(output, 0, 0)
-        if (portion) {
-          const w = (s.width * portion) / 100
-          ctx.clearRect(0, 0, w, s.height)
-          ctx.drawImage(s, 0, 0, w, s.height, 0, 0, w, s.height)
-        }
       } catch (e) {
         fail(e)
       }
@@ -504,7 +549,7 @@
     }
   }
   const pointers = new Map<number, [number, number]>()
-  let draggingLine = false,
+  let drag: { id: number; left: number; width: number } | undefined,
     start = 0,
     lastTap = 0,
     moved = false,
@@ -512,11 +557,19 @@
   function down(e: PointerEvent) {
     const el = e.currentTarget as HTMLElement
     el.setPointerCapture(e.pointerId)
-    if (split && screen) {
-      const bounds = screen.getBoundingClientRect()
-      draggingLine =
-        Math.abs(e.clientX - bounds.left - (bounds.width * divider) / 100) < 24
-      if (draggingLine) return
+    if (drag) return
+    if (split && screen && !pointers.size) {
+      const { left, width, top, bottom } = screen.getBoundingClientRect()
+      const near = Math.abs(e.clientX - left - (width * divider) / 100) < 24
+      if (
+        e.clientY >= top &&
+        e.clientY <= bottom &&
+        (near || (zoom === 1 && (!framing || full)))
+      ) {
+        drag = { id: e.pointerId, left, width }
+        move(e)
+        return
+      }
     }
     pointers.set(e.pointerId, [e.clientX, e.clientY])
     start = Date.now()
@@ -526,9 +579,9 @@
   }
   const clamp = (v: number, min = 0, max = 1) => Math.max(min, Math.min(max, v))
   function move(e: PointerEvent) {
-    if (draggingLine && screen) {
-      const b = screen.getBoundingClientRect()
-      divider = clamp(((e.clientX - b.left) / b.width) * 100, 0, 100)
+    if (drag) {
+      if (e.pointerId === drag.id)
+        divider = clamp(((e.clientX - drag.left) / drag.width) * 100, 0, 100)
       return
     }
     const p = pointers.get(e.pointerId)
@@ -562,8 +615,8 @@
     p[1] = e.clientY
   }
   function up(e: PointerEvent) {
-    if (draggingLine) {
-      draggingLine = false
+    if (drag) {
+      if (e.pointerId === drag.id) drag = undefined
       return
     }
     pointers.delete(e.pointerId)
@@ -583,27 +636,39 @@
     height = $derived(Math.max(1, Math.round((width * size[1]) / size[0]))),
     file = $state.raw<Blob>(),
     preview = $state('')
-  let invalid = $derived(
-    !Number.isInteger(width) ||
-      width < 1 ||
-      width * height > 16000000 ||
-      Math.max(width, height) > 4096,
-  )
+  let invalid = $derived(!withinBudget(width, height))
+  let suggestion = $derived(suggestedWidth(size[0], size[1]))
   let job = 0
   let stopWorker: (() => void) | undefined
-  function processImage(source: HTMLCanvasElement) {
+  async function processImage(img: HTMLImageElement, id: number) {
     const mime = 'image/' + type,
       quality = prefs.quality / 100
     if (
-      !('transferControlToOffscreen' in HTMLCanvasElement.prototype) ||
+      typeof createImageBitmap !== 'function' ||
+      typeof Worker === 'undefined' ||
       !globalThis.OffscreenCanvas?.prototype.convertToBlob
     )
-      return encode(render(source, edit, scene!), mime, quality)
-    return new Promise<Blob>((ok, fail) => {
-      const worker = new Worker(
-        new URL('./export.worker.ts', import.meta.url),
-        { type: 'module' },
+      return encode(
+        render(compose(img, f, width, height), edit, scene!),
+        mime,
+        quality,
       )
+    // Compose in the worker. Avoid retaining two extra full-size output canvases.
+    const src = await createImageBitmap(img)
+    if (id !== job) {
+      src.close()
+      throw new DOMException('Cancelled', 'AbortError')
+    }
+    return new Promise<Blob>((ok, fail) => {
+      let worker: Worker
+      try {
+        worker = new Worker(new URL('./export.worker.ts', import.meta.url), {
+          type: 'module',
+        })
+      } catch (e) {
+        src.close()
+        throw e
+      }
       stopWorker = () => {
         worker.terminate()
         fail(new DOMException('Cancelled', 'AbortError'))
@@ -615,18 +680,24 @@
           : fail(
               Error(data.error || 'Try another format or smaller dimensions.'),
             )
-      const buffer = new OffscreenCanvas(source.width, source.height)
-      buffer.getContext('2d')!.drawImage(source, 0, 0)
-      const src = buffer.transferToImageBitmap()
-      source.width = 0
       worker.postMessage(
-        { src, scene, edit: $state.snapshot(edit), type: mime, quality },
+        {
+          src,
+          width,
+          height,
+          frame: $state.snapshot(f),
+          scene,
+          edit: $state.snapshot(edit),
+          type: mime,
+          quality,
+        },
         [src],
       )
     })
   }
   function cancel() {
     stopWorker?.()
+    stopWorker = undefined
     job++
     busy = ''
   }
@@ -652,8 +723,7 @@
     try {
       await new Promise((r) => setTimeout(r, 60))
       if (id !== job) return
-      const src = compose(photo, f, width, height)
-      const blob = await processImage(src)
+      const blob = await processImage(photo, id)
       if (id === job) file = blob
     } catch (e) {
       fail(e)
@@ -687,9 +757,21 @@
 </script>
 
 <svelte:window
-  oninput={interact}
+  oninput={(event) => {
+    if (
+      !sheet &&
+      event.target instanceof HTMLInputElement &&
+      event.target.type === 'range' &&
+      !event.target.closest('.bar')
+    )
+      interact()
+  }}
   onkeydown={(e) => {
-    if (e.key === 'Escape') back()
+    if (e.key === 'Escape') {
+      back()
+      return
+    }
+    if (!photo) return
     if (sheet || busy || e.target instanceof HTMLInputElement) return
     if (e.key === ' ' && !(e.target instanceof HTMLButtonElement)) {
       e.preventDefault()
@@ -700,6 +782,8 @@
   }}
   onkeyup={() => (before = false)}
   onblur={() => {
+    drag = undefined
+    pointers.clear()
     before = false
     clearTimeout(hold)
   }}
@@ -746,7 +830,7 @@
             onclick={async () => {
               if (confirm('Delete this local project?'))
                 try {
-                  await delMany(['p:' + p.id, 'b:' + p.id])
+                  await delMany([projectKey(p.id), sourceKey(p.id)])
                   refresh()
                 } catch (e) {
                   fail(e)
@@ -813,11 +897,26 @@
         style:aspect-ratio={size.join('/')}
         style:width={'min(100cqw,' + (100 * size[0]) / size[1] + 'cqh)'}
       >
-        <canvas bind:this={screen}></canvas>
+        <canvas
+          bind:this={screen}
+          style:clip-path={reveal ? `inset(0 0 0 ${reveal}%)` : 'none'}
+        ></canvas>
+        <div
+          class="original"
+          bind:this={originalLayer}
+          hidden={!reveal}
+          style:clip-path={`inset(0 ${100 - reveal}% 0 0)`}
+        ></div>
         {#if framing && !full}<div
             class={['grid', { safe: profile }]}
           ></div>{/if}
-        {#if split}<div class="line" style:left={divider + '%'}></div>{/if}
+        {#if split && !before}
+          <div class="line" style:left={divider + '%'}>
+            <span style:transform={`translate(-50%, -50%) scale(${1 / zoom})`}>
+              <ChevronsLeftRight size={20} />
+            </span>
+          </div>
+        {/if}
       </div>
       {#if before}<span class="badge">Original</span>{/if}
     </div>
@@ -825,20 +924,28 @@
       <button
         class={{ active: split }}
         aria-label="Split comparison"
+        aria-pressed={split}
         onclick={() => {
           split = !split
+          if (split) divider = 50
           resetView()
         }}
       >
         <Columns2 size={18} />
       </button>
-      {#if split}<input
+      {#if split}<span>Original</span><input
+          style:--to={divider + '%'}
+          aria-valuetext={Math.round(divider) + '% original'}
           aria-label="Comparison"
           type="range"
           bind:value={divider}
-        />
+        /><span>Edited</span>
       {:else}<button
           aria-label="Original"
+          onkeydown={(e) => {
+            if (e.key === ' ' || e.key === 'Enter') before = true
+          }}
+          onblur={() => (before = false)}
           onpointerdown={() => (before = true)}
           onpointerleave={() => (before = false)}
           onpointerup={() => (before = false)}
@@ -888,7 +995,10 @@
             <div class="rail">
               {#each categories as c}<button
                   class={{ active: category === c }}
-                  onclick={() => (category = c)}
+                  onclick={() => {
+                    category = c
+                    document.querySelector('.looks')?.scrollTo(0, 0)
+                  }}
                 >
                   {c}
                 </button>{/each}
@@ -910,6 +1020,7 @@
           {:else}
             {#each filtered as p}
               <button
+                aria-pressed={edit.preset === p.i}
                 class={['tile', { selected: edit.preset === p.i }]}
                 onclick={() => apply(p.i)}
               >
@@ -939,7 +1050,9 @@
             </button>
           </div>
         {:else}<div class="hint">
-            Choose a look · Hold photo to compare
+            {split
+              ? 'Drag the divider to compare'
+              : 'Choose a look · Hold photo to compare'}
           </div>{/if}
       {:else if tool === 'Adjust'}
         <div class="rail">
@@ -957,7 +1070,10 @@
               <Slider
                 {...c}
                 value={+(edit.values[c.key] ?? 0).toFixed(2)}
-                change={(v) => (edit.values[c.key] = v)}
+                change={(v) => {
+                  if (v === 0) delete edit.values[c.key]
+                  else edit.values[c.key] = v
+                }}
                 {commit}
               />
             {/each}
@@ -1133,7 +1249,8 @@
           onclick={async () => {
             if (confirm('Delete all projects, saved looks and preferences?'))
               try {
-                await clear()
+                await clearNoir()
+                if (native) await clearMedia()
                 location.reload()
               } catch (e) {
                 fail(e)
@@ -1238,7 +1355,8 @@
           />
         </label>
         <p>
-          {saved ? 'Saved locally' : 'Unsaved'} · {photo?.width} × {photo?.height}
+          {saving ? 'Saving…' : saved ? 'Saved locally' : 'Unsaved'} · {photo?.width}
+          × {photo?.height}
         </p>
       {:else if sheet === 'Export'}
         {#if file}
@@ -1280,15 +1398,9 @@
           <button onclick={() => (width = size[0])}>
             {data.profile || 'Full size'} · {size.join(' × ')}
           </button>
-          {#if invalid}<p>Use up to 16 MP and 4096 px per side.</p>
-            <button
-              onclick={() =>
-                (width = Math.max(
-                  1,
-                  Math.floor(2048 * Math.min(1, size[0] / size[1])),
-                ))}
-            >
-              Use 2048 px long edge
+          {#if invalid}<p>Use up to 16 MP and {maxSide} px per side.</p>
+            <button onclick={() => (width = suggestion)}>
+              Use {suggestion} × {Math.round((suggestion * size[1]) / size[0])} px
             </button>{/if}
           <p>sRGB · Metadata removed · Original unchanged</p>
           <button class="primary" disabled={invalid} onclick={prepare}>

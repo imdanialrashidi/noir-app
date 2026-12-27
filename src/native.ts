@@ -2,8 +2,14 @@ import { Capacitor, registerPlugin } from '@capacitor/core'
 
 interface MediaBridge {
   pick(): Promise<{ uri: string }>
-  append(options: { data: string; first: boolean }): Promise<void>
-  finish(options: { name: string; mime: string; share: boolean }): Promise<void>
+  append(options: { data: string; offset: number }): Promise<void>
+  finish(options: {
+    name: string
+    mime: string
+    share: boolean
+    size: number
+  }): Promise<void>
+  discard(options: { all: boolean }): Promise<void>
   minimize(): Promise<void>
 }
 
@@ -23,11 +29,17 @@ export async function pick(): Promise<Blob> {
   const response = await fetch(Capacitor.convertFileSrc(uri))
   if (!response.ok)
     throw new Error('Unable to read this photo. Try a local file.')
-  return response.blob()
+  const photo = await response.blob()
+  if (!photo.size) throw new Error('Empty photo. Choose another file.')
+  return photo
 }
 
 // Limit transient strings crossing the native bridge on large PNG exports.
 let saving = false
+export async function clearMedia() {
+  if (saving) throw new Error('Wait until the current export finishes.')
+  if (native) await media.discard({ all: true })
+}
 export async function save(blob: Blob, name: string, share: boolean) {
   if (saving || !blob.size)
     throw new Error('Export unavailable. Please try again.')
@@ -41,9 +53,12 @@ export async function save(blob: Blob, name: string, share: boolean) {
         reader.onerror = () => reject(reader.error)
         reader.readAsDataURL(blob.slice(offset, offset + chunk))
       })
-      await media.append({ data, first: offset === 0 })
+      await media.append({ data, offset })
     }
-    await media.finish({ name, mime: blob.type, share })
+    await media.finish({ name, mime: blob.type, share, size: blob.size })
+  } catch (error) {
+    await media.discard({ all: false }).catch(() => {})
+    throw error
   } finally {
     saving = false
   }

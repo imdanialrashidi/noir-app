@@ -24,7 +24,7 @@ WEBKIT=1 pnpm e2e
 pnpm preview
 ```
 
-Use the same BASE_PATH for build, preview and browser tests. Unset it for root hosting and Android. The static output is dist. To refresh the landing media run `pnpm build && pnpm capture && pnpm build`. The capture script starts a local production preview, renders the sample through three looks, imports scripts/road.jpg and saves live screenshots in [public/gallery](public/gallery). Browser verification saves seven viewport sizes under .workflow/ui. The template checks below have their own Node and Python test runners.
+Use the same BASE_PATH for build, preview and browser tests. Unset it for root hosting and Android. The static output is dist. To refresh the landing media run `pnpm build && pnpm capture && pnpm build`. The capture script starts a local production preview, renders the sample through three looks, imports scripts/road.jpg and saves live screenshots in [public/gallery](public/gallery). Browser verification saves seven viewport sizes under .workflow/ui. It also checks legacy project migration, two-window conflicts and clearing only NOIR data. Project writes use the saved revision to detect conflicts. If a second window changes or deletes a project, export the active edit before reopening. The template checks below have their own Node and Python test runners.
 
 ## Install and deploy
 
@@ -39,7 +39,7 @@ For Android run `BASE_PATH=/ pnpm android` after installing the SDK and JDK. See
 - [Image pipeline, original Rust source, preset updates and parity measurements](docs/engine.md). Fixed and adaptive looks share the same renderer. No remote inference or LUT generation is required.
 - src/App.svelte owns history and IndexedDB projects. Original bytes, edit parameters and preferences stay on device. Reopen through Recent projects. Browser eviction, private sessions and clearing app data can remove them. Saved looks retain settings. JSON exchange uses resolved desktop-style preset values and omits framing, history and desktop project file paths.
 - src/photo.ts handles browser orientation, sizing and transforms. The preview settles at up to 1200 px on GPU and 440 px on CPU. src/export.worker.ts runs full output separately where OffscreenCanvas supports encoding. Older engines may block during export. Color handling is browser-decoded 8-bit sRGB. HEIC needs browser support. Convert unsupported inputs to JPEG or PNG. Canvas output drops source metadata.
-- Conservative limits are 80 MB, 52 MP and 16384 pixels per input side, 16 MP and 4096 pixels per output side. A smaller output requires explicit selection. Device memory can impose lower limits. Fit uses black padding. Save and sharing support vary by browser.
+- Conservative limits are 80 MB, 52 MP and 16384 pixels per input side, 16 MP and 8192 pixels per output side. A smaller output requires explicit selection. Device memory can impose lower limits. Fit uses black padding. Save and sharing support vary by browser.
 - Tests use browser automation and a Linux Android emulator. Real phone throughput, iPhone installation, extreme memory pressure, and delivery to third-party share recipients need device testing.
 
 ## Photography

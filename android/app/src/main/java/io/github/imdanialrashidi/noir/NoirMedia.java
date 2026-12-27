@@ -37,6 +37,10 @@ public class NoirMedia extends Plugin {
         if (call == null) return;
         Intent intent = result.getData();
         Uri uri = result.getResultCode() == Activity.RESULT_OK && intent != null ? intent.getData() : null;
+        if (result.getResultCode() == Activity.RESULT_OK && (uri == null || !"content".equals(uri.getScheme()))) {
+            call.reject("Cannot open this photo. Try another local file.");
+            return;
+        }
         JSObject data = new JSObject();
         data.put("uri", uri != null && "content".equals(uri.getScheme()) ? uri.toString() : "");
         call.resolve(data);
@@ -46,8 +50,36 @@ public class NoirMedia extends Plugin {
         return new File(getContext().getCacheDir(), "noir-export.tmp");
     }
 
+    @Override public void load() {
+        // A killed process cannot resume a partial export.
+        cleanup(false);
+    }
+
+    private boolean cleanup(boolean all) {
+        File temp = staging();
+        boolean clean = !temp.exists() || temp.delete();
+        File dir = new File(getContext().getCacheDir(), "exports");
+        if (!dir.exists()) return clean;
+        File[] files = dir.listFiles();
+        if (files == null) return false;
+        long cutoff = System.currentTimeMillis() - 86400000L;
+        for (File file : files) {
+            if ((all || file.lastModified() < cutoff) && !file.delete()) clean = false;
+        }
+        return clean;
+    }
+
+    @PluginMethod public void discard(PluginCall call) {
+        if (cleanup(call.getBoolean("all", false))) call.resolve();
+        else call.reject("Cannot remove temporary exports. Try again.");
+    }
+
     @PluginMethod public void append(PluginCall call) {
-        try (FileOutputStream stream = new FileOutputStream(staging(), !call.getBoolean("first", false))) {
+        try (RandomAccessFile stream = new RandomAccessFile(staging(), "rw")) {
+            int offset = call.getInt("offset", -1);
+            if (offset == 0) stream.setLength(0);
+            if (stream.length() != offset) throw new IOException("Incomplete export");
+            stream.seek(offset);
             stream.write(Base64.decode(call.getString("data"), Base64.DEFAULT));
         } catch (Exception e) {
             staging().delete();
@@ -61,6 +93,8 @@ public class NoirMedia extends Plugin {
         String name = call.getString("name", "").replaceAll("[^a-zA-Z0-9._-]", "_");
         String mime = call.getString("mime", "");
         try {
+            int size = call.getInt("size", -1);
+            if (size <= 0 || staging().length() != size) throw new IOException("Incomplete export");
             boolean sharing = call.getBoolean("share", false);
             boolean recipe = sharing && mime.equals("application/json");
             if ((!recipe && !mime.matches("image/(jpeg|png|webp)")) || !name.matches("[^.].*")) {
@@ -68,7 +102,7 @@ public class NoirMedia extends Plugin {
             }
             if (sharing) share(call, name, mime);
             else {
-                save(name, mime);
+                save(name, mime, size);
                 call.resolve();
             }
         } catch (Exception e) {
@@ -78,7 +112,7 @@ public class NoirMedia extends Plugin {
         }
     }
 
-    private void save(String name, String mime) throws IOException {
+    private void save(String name, String mime, int size) throws IOException {
         ContentResolver resolver = getContext().getContentResolver();
         ContentValues values = new ContentValues();
         values.put(MediaStore.Images.Media.DISPLAY_NAME, name);
@@ -91,7 +125,7 @@ public class NoirMedia extends Plugin {
         try {
             try (OutputStream output = resolver.openOutputStream(uri)) {
                 if (output == null) throw new IOException("Storage unavailable");
-                Files.copy(staging().toPath(), output);
+                if (Files.copy(staging().toPath(), output) != size) throw new IOException("Incomplete export");
             }
             values.clear();
             values.put(MediaStore.Images.Media.IS_PENDING, 0);
@@ -105,20 +139,17 @@ public class NoirMedia extends Plugin {
     private void share(PluginCall call, String name, String mime) throws IOException {
         File dir = new File(getContext().getCacheDir(), "exports");
         if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("Cache unavailable");
-        File[] old = dir.listFiles();
-        if (old != null) for (File file : old) {
-            if (file.lastModified() < System.currentTimeMillis() - 86400000L) file.delete();
-        }
         File file = new File(dir, System.currentTimeMillis() + "-" + name);
         Files.move(staging().toPath(), file.toPath());
-        Uri uri = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", file);
-        Intent send = new Intent(Intent.ACTION_SEND).setType(mime)
-            .putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         getActivity().runOnUiThread(() -> {
             try {
+                Uri uri = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", file);
+                Intent send = new Intent(Intent.ACTION_SEND).setType(mime)
+                    .putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
                 getActivity().startActivity(Intent.createChooser(send, null));
                 call.resolve();
             } catch (Exception e) {
+                file.delete();
                 call.reject("Sharing unavailable. Try a different app.", e);
             }
         });

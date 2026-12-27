@@ -87,7 +87,7 @@ try {
     () => document.querySelectorAll('.tile img').length === 21,
   )
   const pixels = () =>
-    p.locator('canvas').evaluate((c) => c.toDataURL('image/jpeg', 0.4))
+    p.locator('.image > canvas').evaluate((c) => c.toDataURL('image/jpeg', 0.4))
   const original = await pixels()
   await click('Golden Hour')
   await p.waitForTimeout(450)
@@ -95,8 +95,60 @@ try {
   await p.locator('.stage').click()
   await p.keyboard.down('Space')
   await p.waitForTimeout(400)
-  assert.equal((await pixels()) === original, true)
+  const layer = p.locator('.original')
+  assert(await layer.isVisible())
+  assert.equal(
+    (await layer
+      .locator('canvas')
+      .evaluate((c) => c.toDataURL('image/jpeg', 0.4))) === original,
+    true,
+  )
   await p.keyboard.up('Space')
+  await layer.waitFor({ state: 'hidden' })
+  const edited = await pixels()
+  await click('Split comparison')
+  const slider = p.getByRole('slider', { name: 'Comparison', exact: true })
+  for (const width of [320, 390, 768, 1366]) {
+    await p.setViewportSize({ width, height: width === 320 ? 568 : 844 })
+    await snap('compare' + width)
+  }
+  const monitor = await p
+    .locator('.image > canvas')
+    .evaluateHandle((canvas) => {
+      const ctx = canvas.getContext('2d')
+      const draw = ctx.drawImage
+      let draws = 0
+      ctx.drawImage = function (...args) {
+        draws++
+        return draw.apply(this, args)
+      }
+      return () => {
+        ctx.drawImage = draw
+        return draws
+      }
+    })
+  const box = await p.locator('.image').boundingBox()
+  await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await p.mouse.down()
+  await p.mouse.move(box.x + box.width / 4, box.y + box.height / 2, {
+    steps: 12,
+  })
+  await p.mouse.up()
+  assert(Math.abs(Number(await slider.inputValue()) - 25) <= 1)
+  await slider.press('End')
+  assert(await layer.isVisible())
+  assert.equal((await pixels()) === edited, true)
+  await slider.press('Home')
+  assert(await layer.isHidden())
+  await p.waitForTimeout(300)
+  assert.equal(
+    await monitor.evaluate((stop) => stop()),
+    0,
+    'comparison redrew the preview',
+  )
+  await monitor.dispose()
+  await click('Split comparison')
+  await p.setViewportSize({ width: 844, height: 390 })
   await p.getByLabel('Intensity value').fill('57')
   await p.getByLabel('Intensity value').blur()
   await click('Undo')
@@ -210,9 +262,9 @@ try {
       const img = document.querySelector('.sample img')
       await img.decode()
       const canvas = document.createElement('canvas')
-      canvas.width = 4000
-      canvas.height = 3000
-      canvas.getContext('2d').drawImage(img, 0, 0, 4000, 3000)
+      canvas.width = 4608
+      canvas.height = 3456
+      canvas.getContext('2d').drawImage(img, 0, 0, 4608, 3456)
       return canvas.toDataURL('image/jpeg', 0.98).split(',')[1]
     })
     await input.setInputFiles({
@@ -244,9 +296,9 @@ try {
         await img.decode()
         return [img.naturalWidth, img.naturalHeight]
       }),
-      [4000, 3000],
+      [4608, 3456],
     )
-    console.log('12 MP WebP recovered after simulated allocation failure')
+    console.log('15.9 MP WebP recovered after simulated allocation failure')
   }
   assert.deepEqual(errors, [])
 } finally {
