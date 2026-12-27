@@ -1,0 +1,4 @@
+interface:
+  display_name: "Research a technical decision"
+  short_description: "Compare options using version-specific evidence"
+  default_prompt: "Use $research-decision to resolve this technical choice using primary evidence."

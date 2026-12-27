@@ -1,0 +1,4 @@
+interface:
+  display_name: "Diagnose a regression"
+  short_description: "Reproduce a defect and verify its root cause"
+  default_prompt: "Use $diagnose-regression to isolate the reported regression and verify the reproduction."

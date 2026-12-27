@@ -1,0 +1,21 @@
+name: Workflow quality
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 workflow/flow.py doctor
+      - run: python3 -m unittest discover -s tests -v
+      - run: npm ci --prefix evals --ignore-scripts --no-audit --no-fund
+      - run: node --test tests/runner.test.mjs
+      - run: node evals/run.mjs calibrate
+        env:
+          WORKFLOW_BROWSER: chrome

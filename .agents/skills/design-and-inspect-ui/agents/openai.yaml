@@ -1,0 +1,4 @@
+interface:
+  display_name: "Design and inspect an interface"
+  short_description: "Inspect real layouts, interactions and accessibility"
+  default_prompt: "Use $design-and-inspect-ui to check the interface against the current product brief."

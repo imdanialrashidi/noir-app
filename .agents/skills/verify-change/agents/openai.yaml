@@ -1,0 +1,4 @@
+interface:
+  display_name: "Verify a change"
+  short_description: "Test outcomes and expose missing evidence"
+  default_prompt: "Use $verify-change to check the acceptance criteria and identify any gaps."

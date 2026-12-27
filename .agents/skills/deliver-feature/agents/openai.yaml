@@ -1,0 +1,4 @@
+interface:
+  display_name: "Deliver a feature"
+  short_description: "Build or resume a verifiable user journey"
+  default_prompt: "Use $deliver-feature to deliver the requested journey and check the outcome."

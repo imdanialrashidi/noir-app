@@ -1,0 +1,4 @@
+interface:
+  display_name: "Assess release readiness"
+  short_description: "Check a candidate, rollout signals and recovery"
+  default_prompt: "Use $assess-release to assess this candidate without changing it or deploying."

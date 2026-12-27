@@ -1,0 +1,3 @@
+# Keep the user's model, reasoning level, approval policy and sandbox.
+[agents]
+max_concurrent_threads_per_session = 2

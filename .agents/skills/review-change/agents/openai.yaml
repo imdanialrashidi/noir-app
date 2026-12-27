@@ -1,0 +1,4 @@
+interface:
+  display_name: "Review a change"
+  short_description: "Check the diff for reachable, material regressions"
+  default_prompt: "Use $review-change to review the current diff without editing it."
