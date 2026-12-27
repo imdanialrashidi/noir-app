@@ -1,0 +1,36 @@
+{
+  "name": "noir-mobile",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build && node sw.mjs",
+    "check": "svelte-check --tsconfig ./tsconfig.json",
+    "test": "vitest run src",
+    "preview": "vite preview",
+    "e2e": "node scripts/browser.mjs",
+    "capture": "node scripts/capture.mjs",
+    "android": "pnpm build && cap sync android && cd android && ./gradlew assembleDebug"
+  },
+  "dependencies": {
+    "@capacitor/android": "^8.7.2",
+    "@capacitor/cli": "^8.7.2",
+    "@capacitor/core": "^8.7.2",
+    "@fontsource-variable/geist": "^6.0.0",
+    "@lucide/svelte": "^1.96.0",
+    "idb-keyval": "^6.3.0",
+    "lucide": "^1.96.0",
+    "svelte": "^5.63.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@sveltejs/vite-plugin-svelte": "^7.4.0",
+    "@types/node": "^26.6.12",
+    "prettier": "^3.10.3",
+    "prettier-plugin-svelte": "^4.2.0",
+    "svelte-check": "^4.8.2",
+    "typescript": "^6.0.3",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}

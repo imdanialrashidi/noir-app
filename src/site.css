@@ -1,0 +1,375 @@
+@font-face {
+  font-family: Geist;
+  src: url('@fontsource-variable/geist/files/geist-latin-wght-normal.woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+:root {
+  --split: 44%;
+  --edge: #30302f;
+  font:
+    16px Geist,
+    sans-serif;
+  background: #0a0a0a;
+  color: #f6f5f2;
+  color-scheme: dark;
+  scroll-behavior: smooth;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: auto;
+  width: min(88%, 1376px);
+}
+a,
+button,
+small,
+header,
+footer,
+header div,
+figcaption,
+.actions,
+.pager {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+[hidden] {
+  display: none;
+}
+a,
+button {
+  cursor: pointer;
+  color: inherit;
+  text-decoration: none;
+  background: none;
+  border: none;
+  padding: 0;
+  min-height: 44px;
+  font: inherit;
+  transition: opacity 0.2s;
+}
+button:hover,
+a:hover {
+  opacity: 0.72;
+}
+svg {
+  width: 19px;
+  height: 19px;
+  stroke-width: 1.6;
+}
+header,
+footer {
+  height: 104px;
+  justify-content: space-between;
+  font-size: 14px;
+}
+b {
+  font-size: 30px;
+  font-weight: 600;
+  letter-spacing: 0.23em;
+}
+header div {
+  gap: 36px;
+}
+#install,
+.pager button {
+  border: 1px solid #484848;
+  border-radius: 32px;
+  justify-content: center;
+}
+#install {
+  padding: 0 20px;
+  gap: 9px;
+}
+.hero {
+  display: grid;
+  grid-template-columns: 45% 55%;
+  align-items: center;
+  padding: clamp(35px, 5vw, 85px) 0 clamp(58px, 6vw, 92px);
+}
+.copy {
+  padding-bottom: 4%;
+}
+h1 {
+  font-size: min(6.52vw, 101px);
+  font-weight: 450;
+  line-height: 1.01;
+  margin: 0;
+  letter-spacing: -0.07em;
+}
+em {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-weight: 400;
+  font-size: 1.06em;
+  letter-spacing: -0.06em;
+}
+p {
+  color: #b4b4b4;
+  line-height: 1.55;
+  letter-spacing: -0.015em;
+}
+.copy p {
+  font-size: clamp(17px, 1.35vw, 22px);
+  max-width: 21em;
+  margin: 28px 8% 34px 0;
+}
+.open {
+  background: #f7f6f3;
+  border-radius: 44px;
+  padding: 0 26px;
+  height: 56px;
+  color: #0a0a0a;
+  font-weight: 550;
+  gap: 24px;
+  width: max-content;
+}
+.open svg {
+  width: 21px;
+  height: 21px;
+  stroke-width: 2;
+}
+small {
+  font-size: 13px;
+  color: #a6a6a6;
+  margin-top: 22px;
+  gap: 8px;
+}
+small svg {
+  width: 15px;
+}
+figure {
+  margin: 0;
+  min-width: 0;
+}
+.compare {
+  position: relative;
+  overflow: hidden;
+  border-radius: 10px;
+  aspect-ratio: 1.29;
+  background: #171717;
+}
+.compare img,
+.compare input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+#after {
+  clip-path: inset(0 0 0 var(--split));
+}
+.compare input {
+  opacity: 0;
+  cursor: ew-resize;
+  margin: 0;
+  touch-action: pan-y;
+}
+.compare span {
+  position: absolute;
+  top: 20px;
+  left: 20px;
+  background: #0b0b0b80;
+  font-size: 12px;
+  letter-spacing: 0.02em;
+  border: 1px solid #ffffff36;
+  border-radius: 24px;
+  padding: 6px 13px;
+}
+.compare span + span {
+  left: auto;
+  right: 20px;
+}
+.divider {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--split);
+  background: white;
+  width: 2px;
+  display: grid;
+  place-content: center;
+}
+.divider svg {
+  border-radius: 50%;
+  background: #fafafa;
+  color: #111;
+  padding: 10px;
+  width: 44px;
+  height: 44px;
+  stroke-width: 2;
+}
+.compare:focus-within .divider svg {
+  outline: 2px solid black;
+}
+figcaption {
+  padding-top: 17px;
+  font-size: 15px;
+}
+.pager {
+  margin-left: auto;
+  gap: 10px;
+}
+.pager button {
+  width: 44px;
+}
+#inside {
+  border-block: 1px solid var(--edge);
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  padding: 56px 0 0;
+  gap: 7%;
+}
+article {
+  overflow: hidden;
+}
+article > svg {
+  width: 28px;
+  height: 28px;
+}
+h2 {
+  font-size: 23px;
+  letter-spacing: -0.04em;
+  font-weight: 500;
+  margin: 20px 0 8px;
+}
+article p {
+  margin: 0;
+  min-height: 5em;
+  max-width: 320px;
+}
+article img {
+  width: 100%;
+  display: block;
+  border: 1px solid var(--edge);
+  border-radius: 18px 18px 0 0;
+  border-bottom: none;
+}
+footer b {
+  font-size: 19px;
+}
+dialog {
+  background: #181818;
+  border: 1px solid #333;
+  border-radius: 14px;
+  max-width: min(90%, 420px);
+  padding: 28px;
+}
+dialog::backdrop {
+  background: #000c;
+}
+form {
+  float: right;
+}
+form button {
+  width: 44px;
+  justify-content: center;
+}
+@media (max-width: 850px) {
+  .hero {
+    grid-template-columns: 46% 54%;
+  }
+  .compare {
+    aspect-ratio: 1;
+  }
+  #inside {
+    gap: 4%;
+  }
+  article p {
+    font-size: 14px;
+    min-height: 6em;
+  }
+  h2 {
+    font-size: 20px;
+  }
+}
+@media (max-width: 700px) {
+  header,
+  footer {
+    height: 78px;
+  }
+  header div {
+    gap: 15px;
+    font-size: 13px;
+  }
+  b {
+    font-size: 23px;
+  }
+  #install {
+    padding: 0 12px;
+    min-height: 39px;
+  }
+  .hero {
+    display: block;
+    padding: 36px 0;
+  }
+  .copy {
+    padding-bottom: 40px;
+  }
+  h1 {
+    font-size: 13vw;
+  }
+  .copy p {
+    font-size: 16px;
+    margin: 20px 0 22px;
+  }
+  .open {
+    height: 50px;
+    font-size: 15px;
+  }
+  small {
+    margin-top: 15px;
+    font-size: 12px;
+  }
+  .compare {
+    aspect-ratio: 1.15;
+  }
+  .compare span {
+    top: 12px;
+    left: 12px;
+  }
+  .compare span + span {
+    right: 12px;
+  }
+  figcaption {
+    font-size: 13px;
+    gap: 6px;
+    padding-top: 10px;
+  }
+  .pager {
+    gap: 5px;
+  }
+  #inside {
+    display: flex;
+    overflow: auto;
+    gap: 24px;
+    padding-top: 32px;
+    scroll-snap-type: x mandatory;
+  }
+  article {
+    flex: none;
+    width: min(78vw, 310px);
+    scroll-snap-align: start;
+  }
+  article p {
+    min-height: 5em;
+  }
+  h2 {
+    margin-top: 10px;
+  }
+}
+@media (max-width: 370px) {
+  header div a {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    scroll-behavior: auto;
+  }
+  * {
+    transition: none;
+  }
+}

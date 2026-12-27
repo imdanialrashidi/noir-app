@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#0a0a0a" />
+    <link rel="icon" href="/icon.svg" />
+    <title>NOIR — Beautiful photographs. Effortlessly.</title>
+    <meta
+      name="description"
+      content="A private, offline photo editor with 21 film-inspired looks, precise adjustments and Instagram framing."
+    />
+    <link rel="stylesheet" href="/src/site.css" />
+  </head>
+  <body>
+    <header>
+      <b>NOIR</b>
+      <div>
+        <a href="#inside">Features</a
+        ><button id="install"><i data-icon="download"></i>Install app</button>
+      </div>
+    </header>
+    <main>
+      <section class="hero">
+        <div class="copy">
+          <h1>Beautiful<br />photographs.<br /><em>Effortlessly.</em></h1>
+          <p>
+            Film-inspired looks and precise editing tools, all on your device.
+          </p>
+          <div class="actions">
+            <a class="open" href="./app/"
+              >Open NOIR <i data-icon="arrow-up-right"></i></a
+            ><a id="apk" hidden>Download Android APK</a>
+          </div>
+          <small
+            ><i data-icon="lock-keyhole"></i>Private by design
+            <span>·</span> Works offline</small
+          >
+        </div>
+        <figure>
+          <div class="compare">
+            <img src="/sample.jpg" alt="Hiker overlooking a sunlit valley" />
+            <img
+              id="after"
+              src="/gallery/signature.jpg"
+              alt="NOIR Signature edit"
+            />
+            <span>Before</span><span>After</span>
+            <div class="divider"><i data-icon="chevrons-left-right"></i></div>
+            <input
+              aria-label="Before and after"
+              type="range"
+              min="0"
+              max="100"
+              value="44"
+            />
+          </div>
+          <figcaption>
+            <i data-icon="layers"></i><output>NOIR Signature</output>
+            <div class="pager">
+              <button aria-label="Previous look">
+                <i data-icon="arrow-left"></i></button
+              ><button aria-label="Next look">
+                <i data-icon="arrow-right"></i>
+              </button>
+            </div>
+          </figcaption>
+        </figure>
+      </section>
+      <section id="inside">
+        <article>
+          <i data-icon="layers"></i>
+          <h2>21 signature looks</h2>
+          <p>Preview every look on your photo and dial in the intensity.</p>
+          <img
+            src="/gallery/looks.jpg"
+            loading="lazy"
+            alt="NOIR look browser"
+          />
+        </article>
+        <article>
+          <i data-icon="sliders-horizontal"></i>
+          <h2>Fine adjustments</h2>
+          <p>Shape light, color and grain with reversible edits.</p>
+          <img
+            src="/gallery/adjust.jpg"
+            loading="lazy"
+            alt="Light adjustment sliders"
+          />
+        </article>
+        <article>
+          <i data-icon="crop"></i>
+          <h2>Instagram Studio</h2>
+          <p>Frame posts, stories and reel covers with safe-area guides.</p>
+          <img
+            src="/gallery/studio.jpg"
+            loading="lazy"
+            alt="Framing a tall post"
+          />
+        </article>
+      </section>
+    </main>
+    <footer>
+      <b>NOIR</b
+      ><a href="https://github.com/imdanialrashidi/noir-app"
+        >GitHub <i data-icon="arrow-up-right"></i
+      ></a>
+    </footer>
+    <dialog>
+      <form method="dialog">
+        <button aria-label="Close"><i data-icon="x"></i></button>
+      </form>
+      <h2>Install NOIR</h2>
+      <p>
+        Open the editor first. On iPhone, use Safari’s Share menu and tap Add to
+        Home Screen. In Chrome, choose Install app or Add to Home screen from
+        the browser menu.
+      </p>
+      <a class="open" href="./app/"
+        >Open NOIR <i data-icon="arrow-up-right"></i
+      ></a>
+    </dialog>
+    <script type="module" src="/src/site.ts"></script>
+  </body>
+</html>
